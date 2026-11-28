@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  <title>NetSim: Planet-Scale System Design</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+
+</head>
+<body>
+<div id="guestBar" class="guestbar hidden" role="status">
+  <span>👤 <b>Guest mode:</b> refreshing the page resets everything.</span>
+  <button id="guestLogin" type="button">Log in to save progress</button>
+</div>
+<div id="app">
+  <aside id="side">
+    <div class="brandbar">
+      <div class="logo"></div>
+      <div><h1>NetSim</h1><p>Design planet-scale infrastructure. See every packet.</p></div>
+    </div>
+    <div class="modes" id="modeTabs">
+      <button class="mode-btn" data-mode="challenge"><b>🎯 Challenges</b><span>3 companies, fixed rules, hints</span></button>
+      <button class="mode-btn" data-mode="free"><b>🧪 Free play</b><span>Your service, your rules</span></button>
+    </div>
+
+    <div id="mapSide">
+      <!-- Challenge-only -->
+      <div id="challengeTop">
+        <section>
+          <div class="label">Company</div>
+          <div class="scenarios" id="scenarios"></div>
+        </section>
+        <section class="brief" id="brief"></section>
+      </div>
+
+      <!-- Free-play-only -->
+      <div id="freeTop">
+        <section>
+          <div class="label">1 · Your service</div>
+          <div class="row"><span>Name</span><input id="fName" maxlength="40" autocomplete="off" class="txt" maxlength="24"></div>
+          <div class="kinds" id="fKind"></div>
+          <div id="fServiceSliders"></div>
+          <div class="row"><span>Connections<span class="i" tabindex="0" data-tip="reuse">i</span></span><div class="seg" id="fReuse"><button data-v="0">New each time</button><button data-v="1">Kept open</button></div></div>
+        </section>
+        <section>
+          <div class="label">2 · Your users <em id="fUsersTotal"></em></div>
+          <div id="fUsers"></div>
+          <div class="zones" id="fZones"></div>
+        </section>
+        <section>
+          <div class="label">3 · Your rules</div>
+          <div id="fRules"></div>
+          <div class="row"><span>Uptime goal<span class="i" tabindex="0" data-tip="uptime">i</span></span><select id="fUptime"><option value="99">99% (3.7 days down/yr)</option><option value="99.9">99.9% (8.8 h/yr)</option><option value="99.95">99.95% (4.4 h/yr)</option><option value="99.99">99.99% (53 min/yr)</option><option value="99.995">99.995% (26 min/yr)</option></select></div>
+          <div class="opt"><span>European data stays in Europe<span class="i" tabindex="0" data-tip="residency">i</span><small>GDPR-style data residency</small></span><button class="toggle" id="fRes"></button></div>
+          <div class="opt"><span>Must survive losing a region<span class="i" tabindex="0" data-tip="failover">i</span><small>still fast for 85% of users if one dies</small></span><button class="toggle" id="fFail"></button></div>
+          <div class="opt"><span>🔥 Stress test: traffic spike ×2<span class="i" tabindex="0" data-tip="spike">i</span><small>e.g. a launch day or a viral moment</small></span><button class="toggle" id="fSpike"></button></div>
+        </section>
+      </div>
+
+      <!-- Shared -->
+      <section>
+        <div class="label">Constraints <em id="passCount"></em></div>
+        <ul class="checks" id="checks"></ul>
+        <div class="solved" id="solved"></div>
+      </section>
+      <section>
+        <div class="label">Build</div>
+        <div class="tools" id="tools"></div>
+        <div class="toolhelp" id="toolhelp"></div>
+        <div id="cfgBox" style="margin-top:10px"></div>
+      </section>
+      <section>
+        <div class="label">DNS: how users find you<span class="i" tabindex="0" data-tip="dns">i</span></div>
+        <div class="row"><span>Routing policy<span class="i" tabindex="0" data-tip="dnsPolicy">i</span></span>
+          <div class="seg" id="dnsPolicy"><button data-v="simple">Simple (one IP)</button><button data-v="geo">GeoDNS</button></div></div>
+        <div class="row"><span>Record TTL<span class="i" tabindex="0" data-tip="ttl">i</span></span>
+          <div class="seg" id="dnsTtl"><button data-v="300">5 min</button><button data-v="60">60 s</button><button data-v="20">20 s</button></div></div>
+        <div class="lesson" id="dnsLesson"></div>
+      </section>
+      <section>
+        <div class="actions">
+          <button class="act" id="hintBtn">💡 Hint</button>
+          <button class="act primary" id="solveBtn">✨ Solution</button>
+          <button class="act" id="resetBtn">↺ Reset</button>
+        </div>
+        <div class="hintbox" id="hintbox"></div>
+      </section>
+      <section>
+        <div class="label">Your infrastructure</div>
+        <div class="nodes" id="nodes"></div>
+      </section>
+    </div>
+
+    <!-- Walkthrough (step through one request) -->
+    <div id="walkSide">
+      <section>
+        <button class="act" id="backBtn" style="width:100%">← Back to the map</button>
+      </section>
+      <section>
+        <div class="label">Step through one request</div>
+        <div class="opts">
+          <div class="opt"><span>From</span><select id="citySel"></select></div>
+          <div class="opt"><span>DNS answer already cached<span class="i" tabindex="0" data-tip="ttl">i</span><small>skip the DNS lookup</small></span><button class="toggle" id="optDns"></button></div>
+          <div class="opt"><span>Connection already open<span class="i" tabindex="0" data-tip="reuse">i</span><small>keep-alive: skip TCP + TLS</small></span><button class="toggle" id="optReuse"></button></div>
+          <div class="opt" id="optMissRow"><span>CDN cache miss<span class="i" tabindex="0" data-tip="cacheHit">i</span><small>edge must fetch from origin</small></span><button class="toggle" id="optMiss"></button></div>
+          <div class="opt"><span>Load-balancer algorithm<span class="i" tabindex="0" data-tip="lbAlgo">i</span></span><select id="algoSel"><option value="least">Least connections</option><option value="rr">Round robin</option></select></div>
+        </div>
+        <div class="note" id="learnNote"></div>
+      </section>
+      <section>
+        <div class="label">The journey <em id="learnTotal"></em></div>
+        <ol class="steps" id="steps"></ol>
+        <div class="player">
+          <button class="act" id="prevBtn">◀ Back</button>
+          <button class="act primary" id="playBtn">▶ Play</button>
+          <button class="act" id="nextBtn">Next ▶</button>
+        </div>
+      </section>
+    </div>
+  </aside>
+
+  <main id="stage">
+    <div id="globe"></div>
+    <div class="hud" id="hud"></div>
+    <div class="toast" id="toast"></div>
+    <div class="legend" id="legend"></div>
+    <div id="floatHolder"><div class="card-float" id="card"></div></div>
+  </main>
+</div>
+
+
+<div id="welcome" class="welcome" role="dialog" aria-modal="true" aria-labelledby="wTitle">
+  <div class="wcard">
+    <button id="welcomeClose" class="closex hidden" type="button" aria-label="Close">×</button>
+    <div class="wbrand"><div class="logo"></div><div><h1 id="wTitle">NetSim</h1><p>Design planet-scale infrastructure. See every packet.</p></div></div>
+    <div class="wtabs" id="welcomeTabs" role="tablist">
+      <button type="button" data-tab="login" class="on">Log in</button>
+      <button type="button" data-tab="signup">Create account</button>
+    </div>
+    <form id="authForm" novalidate>
+      <label>Email<input type="email" name="email" autocomplete="username" required maxlength="254" spellcheck="false"></label>
+      <label>Password<input type="password" name="password" autocomplete="current-password" required minlength="12" maxlength="128"></label>
+      <small id="pwHint" class="hidden">At least 12 characters. Long passphrases beat complex short passwords.</small>
+      <button id="authSubmit" type="submit" class="primary">Log in</button>
+      <p id="authMsg" class="authmsg" aria-live="polite"></p>
+    </form>
+    <div class="wor"><span>or</span></div>
+    <button id="guestBtn" type="button" class="guestbtn"><b>Continue as guest</b><small>Nothing is saved: refreshing the page resets everything.</small></button>
+    <p class="wfoot">🔒 Accounts are coming soon. Passwords will be hashed with Argon2 and never stored or logged in plain text.</p>
+  </div>
+</div>
+<script type="module" src="/src/main.js"></script>
+</body>
+</html>
