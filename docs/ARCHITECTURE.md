@@ -3,16 +3,16 @@
 ## Big picture
 
 ```
-Browser (Vercel)                         API (Render, planned)          Database (planned)
+Browser (Vercel)                         API (Render)                   Database
 ┌────────────────────────────┐   /api   ┌──────────────────────┐       ┌──────────────┐
-│ Vite app (ES modules)      │ ───────► │ Spring Boot 3        │ ────► │ PostgreSQL   │
+│ Vite app (ES modules)      │ ───────► │ Spring Boot 4        │ ────► │ PostgreSQL   │
 │ engine · learn · ui · auth │ cookies  │ Spring Security      │       │ users,       │
 └────────────────────────────┘          └──────────────────────┘       │ designs      │
                                                                        └──────────────┘
 ```
 
-Today only the browser part exists. The simulation runs entirely client-side; the backend will
-store accounts and saved designs, not run the simulation.
+The simulation runs entirely client-side. The backend stores accounts and saved designs; it never
+runs the simulation. Guests never need it.
 
 ## Frontend modules (`frontend/src`)
 
@@ -31,8 +31,11 @@ store accounts and saved designs, not run the simulation.
 | `ui/cards/*.js`        | City and server detail cards with tabs                                 | engine      |
 | `ui/walkthrough.js`    | Walkthrough view and playback                                          | learn       |
 | `ui/glossary.js`, `ui/tooltip.js` | The ⓘ explanations                                           | nothing     |
-| `auth/session.js`      | Who is using the app: anonymous, guest or user                         | state       |
-| `auth/welcome.js`      | Welcome screen, login/sign-up form, guest banner                       | session     |
+| `auth/api.js`          | The only code that calls the backend (`/api`, CSRF header, errors)      | nothing     |
+| `auth/session.js`      | Who is using the app: anonymous, guest or user; account actions        | api, sync   |
+| `auth/persist.js`      | Design ⇄ JSON; parses saved data as untrusted input (unit tested)      | engine, lib |
+| `auth/sync.js`         | Loads a user's designs at login, autosaves changed slots               | api, persist, state |
+| `auth/welcome.js`      | Welcome, sign-up/reset link pages, account panel, guest/user bars      | session, sync |
 | `main.js`              | Entry point that wires it all together                                 | everything  |
 
 Rules worth keeping:
@@ -47,8 +50,26 @@ Rules worth keeping:
 3. `update()` runs `N.evaluate(scenario, design, dns)`, which simulates every city.
 4. The result is cached as `S.lastEval`; the globe layers, KPIs and open cards re-render from it.
 
-## Next: saving progress
+## Saving progress
 
-`auth/session.js` is the single place that knows whether someone is a guest. Saving will add an
-`api.js` (fetch with `credentials: 'include'` and the CSRF header) and a `designs` table keyed by
-`owner_id`. The UI only calls `save()` and `load()`.
+The UI doesn't know about saving. `ui/map.js` calls `designChanged()` (in `ui/state.js`) after every
+update; `auth/sync.js` listens, and for logged-in users it uploads the slots whose JSON changed
+(`PUT /api/designs/{slot}`, debounced). Slots are `custom` (free play, including its settings) and
+one per challenge. Custom free-play sites are stored by coordinates and recreated on load, because
+their ids only exist in memory.
+
+## Backend (`backend/src/main/java/dev/netsim/api`)
+
+| Package    | Responsibility                                                                      |
+| ---------- | ----------------------------------------------------------------------------------- |
+| `config`   | `SecurityConfig` (all access rules, CSRF, headers, Argon2id), session cookie, timeouts |
+| `auth`     | Sign-up/login/reset (`AuthService`), sessions, one-time tokens, rate limits, password policy |
+| `account`  | `/api/me`: who am I, change password, export, delete                                |
+| `design`   | `/api/designs`: saved designs, always scoped to the session's user                  |
+| `user`     | `users` table (plain SQL via `JdbcClient`)                                          |
+| `mail`     | Account emails (async), SMTP or console in dev                                      |
+| `audit`    | Security event log                                                                  |
+| `web`      | Error format (problem+json), request size limit, client IP                          |
+
+Schema changes are Flyway migrations in `src/main/resources/db/migration`. The app connects as a
+role that can only read and write rows; Flyway runs as the schema owner.

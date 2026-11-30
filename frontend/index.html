@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-  <title>NetSim: Planet-Scale System Design</title>
+  <title>Edgemap: Planet-Scale System Design</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
 
@@ -14,11 +14,15 @@
   <span>👤 <b>Guest mode:</b> refreshing the page resets everything.</span>
   <button id="guestLogin" type="button">Log in to save progress</button>
 </div>
+<div id="userBar" class="guestbar userbar hidden">
+  <span>👤 <b id="userEmail"></b> · <span id="saveState" role="status" aria-live="polite">All changes saved</span></span>
+  <button id="accountBtn" type="button">Account</button>
+</div>
 <div id="app">
   <aside id="side">
     <div class="brandbar">
       <div class="logo"></div>
-      <div><h1>NetSim</h1><p>Design planet-scale infrastructure. See every packet.</p></div>
+      <div><h1>Edgemap</h1><p>Design planet-scale infrastructure. See every packet.</p></div>
     </div>
     <div class="modes" id="modeTabs">
       <button class="mode-btn" data-mode="challenge"><b>🎯 Challenges</b><span>3 companies, fixed rules, hints</span></button>
@@ -134,21 +138,57 @@
 <div id="welcome" class="welcome" role="dialog" aria-modal="true" aria-labelledby="wTitle">
   <div class="wcard">
     <button id="welcomeClose" class="closex hidden" type="button" aria-label="Close">×</button>
-    <div class="wbrand"><div class="logo"></div><div><h1 id="wTitle">NetSim</h1><p>Design planet-scale infrastructure. See every packet.</p></div></div>
+    <div class="wbrand"><div class="logo"></div><div><h1 id="wTitle">Edgemap</h1><p>Design planet-scale infrastructure. See every packet.</p></div></div>
     <div class="wtabs" id="welcomeTabs" role="tablist">
       <button type="button" data-tab="login" class="on">Log in</button>
       <button type="button" data-tab="signup">Create account</button>
     </div>
     <form id="authForm" novalidate>
-      <label>Email<input type="email" name="email" autocomplete="username" required maxlength="254" spellcheck="false"></label>
-      <label>Password<input type="password" name="password" autocomplete="current-password" required minlength="12" maxlength="128"></label>
-      <small id="pwHint" class="hidden">At least 12 characters. Long passphrases beat complex short passwords.</small>
+      <h2 id="authHeading" class="wheading hidden"></h2>
+      <p id="authIntro" class="wintro hidden"></p>
+      <label id="emailRow">Email<input type="email" name="email" autocomplete="username" required maxlength="254" spellcheck="false"></label>
+      <label id="pwRow">Password<input type="password" name="password" autocomplete="current-password" required maxlength="128"></label>
+      <small id="pwHint" class="hidden">At least 12 characters. A few random words make a strong, memorable passphrase. No symbols required.</small>
       <button id="authSubmit" type="submit" class="primary">Log in</button>
+      <div class="wlinks">
+        <button id="forgotLink" type="button" class="linkbtn">Forgot password?</button>
+        <button id="backLink" type="button" class="linkbtn hidden">← Back to log in</button>
+      </div>
       <p id="authMsg" class="authmsg" aria-live="polite"></p>
     </form>
-    <div class="wor"><span>or</span></div>
-    <button id="guestBtn" type="button" class="guestbtn"><b>Continue as guest</b><small>Nothing is saved: refreshing the page resets everything.</small></button>
-    <p class="wfoot">🔒 Accounts are coming soon. Passwords will be hashed with Argon2 and never stored or logged in plain text.</p>
+    <div id="guestArea">
+      <div class="wor"><span>or</span></div>
+      <button id="guestBtn" type="button" class="guestbtn"><b>Continue as guest</b><small>Nothing is saved: refreshing the page resets everything.</small></button>
+    </div>
+    <div id="accountPanel" class="hidden">
+      <h2 class="wheading">Your account</h2>
+      <p class="wintro">Logged in as <b id="acctEmail"></b>. Your designs save automatically.</p>
+      <div class="acctrow">
+        <a id="exportBtn" class="ghostbtn" href="/api/me/export" download="netsim-export.json">Download my data</a>
+        <button id="logoutBtn" type="button" class="ghostbtn">Log out</button>
+      </div>
+      <details class="acctbox">
+        <summary>Change password</summary>
+        <form id="pwChangeForm" novalidate>
+          <input type="email" name="username" autocomplete="username" class="hidden" tabindex="-1" aria-hidden="true">
+          <label>Current password<input type="password" name="current" autocomplete="current-password" required maxlength="128"></label>
+          <label>New password<input type="password" name="next" autocomplete="new-password" required maxlength="128"></label>
+          <small>Other devices will be logged out.</small>
+          <button type="submit" class="primary">Change password</button>
+          <p id="pwChangeMsg" class="authmsg" aria-live="polite"></p>
+        </form>
+      </details>
+      <details class="acctbox danger">
+        <summary>Delete account</summary>
+        <form id="deleteForm" novalidate>
+          <p class="wintro">This permanently deletes your account and every saved design. It can’t be undone.</p>
+          <label>Password<input type="password" name="password" autocomplete="current-password" required maxlength="128"></label>
+          <button type="submit" class="dangerbtn">Delete my account</button>
+          <p id="deleteMsg" class="authmsg" aria-live="polite"></p>
+        </form>
+      </details>
+    </div>
+    <p class="wfoot">🔒 Passwords are hashed with Argon2id and never stored or logged in plain text.</p>
   </div>
 </div>
 <script type="module" src="/src/main.js"></script>

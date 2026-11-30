@@ -1,0 +1,24 @@
+# Local PostgreSQL for development:  docker compose up -d
+# Passwords come from .env (copy .env.example to .env first). Port 5433 avoids clashing with a
+# Postgres you may already have installed on 5432.
+services:
+  db:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_DB: netsim
+      POSTGRES_USER: ${DB_MIGRATOR_USER:-netsim_migrator}
+      POSTGRES_PASSWORD: ${DB_MIGRATOR_PASSWORD:?set DB_MIGRATOR_PASSWORD in backend/.env}
+      DB_APP_USER: ${DB_APP_USER:-netsim_app}
+      DB_APP_PASSWORD: ${DB_APP_PASSWORD:?set DB_APP_PASSWORD in backend/.env}
+    ports:
+      - "127.0.0.1:5433:5432"   # only reachable from this machine
+    volumes:
+      - netsim-db:/var/lib/postgresql
+      - ./dev/create-app-role.sh:/docker-entrypoint-initdb.d/create-app-role.sh:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d netsim"]
+      interval: 5s
+      retries: 10
+
+volumes:
+  netsim-db:

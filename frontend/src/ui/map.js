@@ -4,7 +4,7 @@ import { renderConfig, renderDnsControls, renderTools } from './build.js';
 import { renderCard } from './cards/city.js';
 import { $, toast } from './dom.js';
 import { globe, latColor } from './globe.js';
-import { D, S, dKey, designs, freshDesign, sc, state } from './state.js';
+import { D, S, dKey, designChanged, designs, freshDesign, sc, state } from './state.js';
 import { renderChecks, renderHud, renderNodes } from './status.js';
 
 export function refreshMapGlobe() {
@@ -44,6 +44,7 @@ export function update() {
   if (state.selected && !D().nodes.includes(state.selected)) state.selected = null;
   renderChecks(S.lastEval); renderHud(S.lastEval); renderNodes(S.lastEval); renderConfig(); renderDnsControls();
   refreshMapGlobe(); renderCard();
+  designChanged();
 }
 
 $('hintBtn').onclick = () => {

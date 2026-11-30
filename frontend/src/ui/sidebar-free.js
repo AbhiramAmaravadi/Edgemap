@@ -3,7 +3,7 @@ import * as N from '../engine/index.js';
 import { renderTools } from './build.js';
 import { $, toast } from './dom.js';
 import { update } from './map.js';
-import { D, F, S, pick, sc, state } from './state.js';
+import { D, F, S, pick, sc, state, designChanged } from './state.js';
 import { tip } from './tooltip.js';
 import { cleanName } from '../lib/escape.js';
 
@@ -72,7 +72,7 @@ export function freeChanged(nameOnly) {
   S.customSc = N.makeCustomScenario(F);
   if (!sc().edgesAllowed && state.tool === 'edge') { state.tool = 'region'; }
   if (!S.customSc.edgesAllowed) D().nodes = D().nodes.filter((n) => n.type !== 'edge');
-  if (nameOnly) return;
+  if (nameOnly) { designChanged(); return; }
   if (freeRaf) cancelAnimationFrame(freeRaf);
   freeRaf = requestAnimationFrame(() => { updateFreeTotals(); renderTools(); update(); });
 }

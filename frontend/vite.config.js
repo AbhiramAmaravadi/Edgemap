@@ -22,9 +22,15 @@ const cspMeta = {
   transformIndexHtml: (html) => html.replace('<head>', `<head>\n<meta http-equiv="Content-Security-Policy" content="${CSP}">`),
 };
 
+// The API is served from the same origin as the app (/api), so the session cookie is first-party and
+// no CORS is needed. Locally Vite forwards /api to Spring Boot; in production a Vercel rewrite does.
+const API_PROXY = { '/api': { target: process.env.NETSIM_API || 'http://localhost:8080', changeOrigin: false } };
+
 export default defineConfig({
   base: './',
   plugins: [cspMeta],
+  server: { proxy: API_PROXY },
+  preview: { proxy: API_PROXY },
   build: {
     // INLINE_ASSETS=1 embeds the globe textures in the bundle (needed for the Claude artifact host,
     // which only allows data: images). Normal builds keep them as cacheable files.

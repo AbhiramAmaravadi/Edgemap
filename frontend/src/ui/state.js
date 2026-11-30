@@ -23,3 +23,9 @@ export const dKey = () => (state.mode === 'free' ? 'custom' : state.scId);
 export const D = () => designs[dKey()];
 
 export const F = state.free;
+
+// Something in a design (or the free-play settings) may have changed. auth/sync.js listens and
+// autosaves for logged-in users; the UI just calls designChanged() and doesn't know about saving.
+const designListeners = new Set();
+export const onDesignChange = (fn) => designListeners.add(fn);
+export const designChanged = () => designListeners.forEach((fn) => fn());

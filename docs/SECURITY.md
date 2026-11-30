@@ -1,6 +1,6 @@
 # Security
 
-This file records what NetSim protects, what is already in place, and what comes next. Update it
+This file records what Edgemap protects, what is already in place, and what comes next. Update it
 whenever a security-relevant change lands, because it is the honest version of "we're secure".
 
 ## What we protect
@@ -47,40 +47,134 @@ name; it shows as plain text and no alert appears.
 - The test hook `window.NetSimUI` only exists in dev builds.
 - Dependencies are pinned in `package-lock.json`. Run `npm audit` regularly.
 
-### 4. Login form is honest
-Until the backend exists, the form validates and then **sends nothing**. It says so on screen and
-clears the password field. Guests see a banner that a refresh resets everything, and the browser
-warns before they leave with unsaved work.
+### 4. Saved designs are untrusted input
+`src/auth/persist.js` rebuilds every loaded design field by field from an allowlist (known sites,
+sizes and DNS policies; numbers clamped to the slider ranges; the service name through
+`cleanName()`). It never spreads raw objects, so unknown fields and `__proto__` tricks do nothing.
+Tests: `tests/persist.test.js`. The same parser will handle imported files and share links (Step 3).
 
-## Roadmap (backend: Spring Boot 3 + Spring Security + PostgreSQL)
+## Done (backend, v0.3: accounts and saved designs)
 
-Tick these off as we build them.
+Spring Boot 4 + Spring Security 7 + PostgreSQL, in `backend/`. Each claim names the test that proves
+it (`backend/src/test/...`). Run them with `./mvnw verify`.
 
-**Passwords and login**
-- [ ] Hash with **Argon2id** (Spring Security `Argon2PasswordEncoder`). Never log or return passwords.
-- [ ] Password rules: at least 12 characters, check against a breached-password list; no silly composition rules.
-- [ ] The same generic error for "no such user" and "wrong password", with similar timing.
-- [ ] Rate limiting per IP and per account (e.g. Bucket4j), plus a slowdown after repeated failures.
-- [ ] Email verification and password reset with random, **hashed**, single-use tokens that expire in 15 to 30 minutes.
-- [ ] Optional TOTP two-factor login, with recovery codes.
+### Passwords
+- **Argon2id** with the OWASP baseline (19 MiB memory, 2 iterations, 1 lane, 16-byte salt).
+  Hashes are upgraded automatically at login if these settings are raised later.
+  Test: `SignupAndLoginTest.passwordIsStoredAsArgon2idHashOnly`.
+- **NIST-style rules:** 12 to 128 characters, no composition rules. Common passwords, passwords
+  containing your email name, and passwords with only a few distinct characters are rejected.
+- **Breached-password check** against Have I Been Pwned with k-anonymity: only the first 5 hex
+  characters of the SHA-1 hash leave the server, with response padding. If the API is down we fail
+  open (and log it) rather than block sign-ups; the local list still applies.
+  Tests: `PasswordPolicyTest`, `HibpBreachedPasswordCheckerTest`, `weakPasswordsAreRejectedWithoutBurningTheLink`.
+- Passwords are never logged or returned. Request records override `toString()`.
 
-**Sessions**
-- [ ] Server-side sessions (Spring Session JDBC), cookie `HttpOnly; Secure; SameSite=Lax`, new session ID on login.
-- [ ] Logout clears the session on the server; idle and absolute timeouts.
-- [ ] CSRF tokens on every state-changing request.
-- [ ] Serve the API under the same site (Vercel rewrite `/api/* → Render`) so the cookie is first-party.
+### Sign-up, login and account enumeration
+- **Email-first sign-up.** You enter only your email; the emailed link is where you choose a
+  password. No account, and no password, exists until someone proves they own the address. This
+  blocks *account pre-hijacking* (an attacker registers your email with their password first and
+  waits for you to verify it). Test: `signupIsEmailFirstThenPasswordThenLogin`.
+- **No enumeration.** Sign-up and "forgot password" answer identically whether or not the email is
+  registered. If it is, the real owner gets a private "you already have an account" email instead.
+  Login has a single error for "no such user" and "wrong password", and unknown emails go through
+  the same Argon2 work, so timing doesn't tell either.
+  Tests: `signupAnswerIsIdenticalForNewAndExistingEmails`, `loginFailureIsTheSameForUnknownEmailAndWrongPassword`,
+  `loginFailureTakesSimilarTimeForUnknownEmailAndWrongPassword`, `forgotGivesTheSameAnswerForUnknownEmailsAndSendsNothing`.
+- **Emails go out asynchronously**, so response time doesn't depend on whether an email was sent.
 
-**Data access**
-- [ ] Every query is scoped to the logged-in user (`WHERE owner_id = :me`), so no IDOR.
-- [ ] Validate request bodies (Bean Validation), with size limits on saved designs.
-- [ ] JPA / prepared statements only: no string-built SQL.
-- [ ] DB user has least privilege; secrets come from environment variables, never from git.
+### Emailed links (sign-up and password reset)
+- 256 random bits; only a **SHA-256 hash** is stored. Test: `tokensAreStoredHashed`.
+- **Single use**, redeemed atomically (`DELETE ... RETURNING`). Sign-up links expire after 1 hour,
+  reset links after 30 minutes, and a new link revokes older ones.
+  Tests: `signupLinkWorksOnceAndExpires`, `onlyTheNewestResetLinkWorksAndItExpires`.
+- The token is in the URL **fragment** (`/#reset=...`), which browsers never send to servers. So it
+  stays out of server logs and `Referer` headers, and the frontend removes it from the address bar.
+- A reset ends **every session** of the account. Test: `resetChangesPasswordAndLogsOutEverywhere`.
 
-**Operations**
-- [ ] Audit log of security events (login, failed login, password change), with no secrets in it.
-- [ ] Dependabot + `npm audit` + OWASP Dependency-Check in CI.
-- [ ] OWASP ZAP baseline scan against staging.
-- [ ] Account deletion and data export (GDPR).
+### Rate limiting (Bucket4j, in a bounded in-memory cache)
+
+| Limit                              | Allowance          | Stops                                    |
+| ---------------------------------- | ------------------ | ---------------------------------------- |
+| Login attempts per IP              | 20 / 15 min        | one machine spraying many accounts       |
+| Failed logins per account          | 10 / 15 min        | slow guessing from many IPs              |
+| Emails per address                 | 3 / hour           | using us to flood someone's inbox        |
+| Email-sending requests per IP      | 10 / hour          | mass sign-up/reset requests              |
+| Link redemptions per IP            | 20 / 15 min        | token guessing                           |
+| Current-password checks per user   | 5 / 15 min         | guessing via change-password/delete      |
+
+Over the limit you get `429` with `Retry-After`. Tests: `repeatedFailuresForOneAccountAreRateLimited`,
+`manyLoginsFromOneIpAreRateLimited`, `emailsToOneAddressAreRateLimited`, `currentPasswordChecksAreRateLimited`.
+*Trade-off:* the per-account limit means an attacker can temporarily block logins to one account.
+Per-IP limits and the short window keep that small.
+
+### Sessions
+- **Server-side sessions** in Postgres (Spring Session JDBC); the cookie holds only a random ID.
+  Test: `sessionIsStoredServerSideAndCookieHoldsOnlyAnId`.
+- Cookie: `__Host-netsim_session; HttpOnly; Secure; SameSite=Lax; Path=/`, with no Domain.
+  Test: `sessionCookieIsHostOnlyHttpOnlySecureLax`.
+- **New session ID on every login** (the old session is destroyed): defeats session fixation.
+  Tests: `eachLoginGetsAFreshSessionId`, `plantedSessionIdIsNotKeptOnLogin`.
+- **Logout deletes the session on the server**, so a copied cookie stops working.
+  Test: `logoutKillsTheSessionOnTheServer`.
+- **30-minute idle timeout and 12-hour absolute timeout.**
+  Tests: `sessionIsStoredServerSideAndCookieHoldsOnlyAnId`, `sessionsEndAfterTheAbsoluteTimeoutEvenIfActive`.
+- Changing your password logs out your other devices and rotates the current session ID.
+  Test: `changePasswordNeedsCurrentPasswordAndEndsOtherSessions`.
+
+### CSRF
+- **Double-submit token** on every `POST`/`PUT`/`DELETE`, including login (against login CSRF).
+  The cookie is `__Host-XSRF-TOKEN` (readable by our JS, `SameSite=Strict`). The `__Host-` prefix
+  stops a sibling subdomain from planting its own token, which is the classic way around
+  double-submit. The token rotates at login and logout. `SameSite=Lax` on the session cookie is a
+  second layer. Tests: `stateChangingRequestsWithoutCsrfTokenAreRejected`,
+  `csrfHeaderMustMatchThisBrowsersCookie`, `csrfTokenRotatesOnLogin`.
+
+### Data access (no IDOR)
+- The owner of a design always comes from the session, never from the URL or body, and **every SQL
+  statement filters on `owner_id`**. There is no "load design by id" query at all.
+  Tests: `userBCannotReadChangeOrDeleteUserAsDesigns`, `ownerCannotBeChosenByTheClient`.
+- **Bounded input:** request bodies are capped at 128 KB before parsing, designs at 64 KB and 50 per
+  user. Bean Validation is applied to every request body, and the database has `CHECK` constraints too.
+  Tests: `designInputIsValidatedAndBounded`, `numberOfDesignsPerUserIsCapped`.
+- **SQL:** `JdbcClient` with bound parameters only. No ORM magic, no string-built SQL.
+  Test: `sqlInjectionInEmailIsJustAString`.
+
+### Database least privilege
+- Flyway migrates as the schema owner. The app connects as `netsim_app`, which can only
+  `SELECT/INSERT/UPDATE/DELETE` rows: it can't create, alter or drop anything, or read Flyway's history.
+  Test: `appDatabaseRoleCannotChangeTheSchema`.
+- Credentials come from environment variables. `backend/.env` is git-ignored.
+
+### Errors, headers and exposed endpoints
+- Errors are problem+json with short user-facing messages; no stack traces, exception names or
+  parser messages that could echo input. Test: `errorsAreGenericAndLeakNoInternals`.
+- API responses send `Content-Security-Policy: default-src 'none'; frame-ancestors 'none'`,
+  `X-Frame-Options: DENY`, `nosniff`, `Referrer-Policy: no-referrer` and `Cache-Control: no-store`
+  (HSTS too, over HTTPS). Test: `responsesCarrySecurityHeaders`.
+- Only `/actuator/health` is exposed (no details); everything outside `/api` is denied.
+  Test: `unknownApiPathsAndActuatorInternalsAreClosed`.
+
+### Audit log and privacy
+- `audit_events` records sign-ups, logins, failures, rate-limit hits, resets, password changes and
+  deletions with user id and IP only. No emails, passwords or tokens. Test: `auditLogRecordsEventsWithoutSecrets`.
+- **GDPR:** download your data (`GET /api/me/export`) and delete your account (password required;
+  removes designs and ends all sessions). Tests: `exportContainsMyAccountAndDesigns`, `deleteAccountRemovesEverything`.
+
+### Frontend side
+- The session cookie is `HttpOnly`, so `src/auth/api.js` never sees it; it only copies the CSRF cookie
+  into the header. All server text is shown with `textContent`. Passwords are cleared from the DOM
+  after every submit. `connect-src 'self'` in the CSP still holds because the API is same-origin.
+- Guest mode is unchanged and only contacts the backend to check for an existing session.
+
+## Roadmap
+
+- [ ] Deploy: Vercel `/api` rewrite to Render, trusted-proxy config for real client IPs (see `backend/README.md`).
+- [ ] OWASP ZAP baseline scan against staging; securityheaders.com and Mozilla Observatory on the live site.
+- [ ] OWASP Dependency-Check in CI (Dependabot and `npm audit` already run, see `.github/`).
+- [ ] Shared rate-limit storage (Postgres/Redis) before running more than one backend instance.
+- [ ] Optional TOTP two-factor login with recovery codes.
+- [ ] Delete old audit events after a retention period (e.g. 1 year).
 
 ## Reporting a problem
 If you find a vulnerability, please email the maintainer rather than opening a public issue.

@@ -1,20 +1,103 @@
-# NetSim backend (coming next)
+# Edgemap API (backend)
 
-This folder will hold the Spring Boot 3 API that adds accounts and saved progress. We build it
-together, step by step, following the checklist in [../docs/SECURITY.md](../docs/SECURITY.md).
+Accounts and saved designs for Edgemap. The simulation itself still runs entirely in the browser; the
+backend only stores who you are and what you built. Guests never touch it.
 
-Planned stack: Java 21, Spring Boot 3, Spring Security, Spring Data JPA, PostgreSQL, Flyway
-(database migrations), Spring Session JDBC, Bucket4j (rate limiting), and Testcontainers (tests
-against a real Postgres).
+Stack: Java 21, Spring Boot 4, Spring Security 7, Spring Session JDBC, PostgreSQL, Flyway, plain SQL
+via `JdbcClient` (no ORM, so every query can be read and audited), Argon2id (BouncyCastle), Bucket4j,
+and Testcontainers for tests against a real Postgres.
 
-Planned endpoints:
+The security design, and the test that proves each claim, are in [../docs/SECURITY.md](../docs/SECURITY.md).
 
-| Method | Path                    | Purpose                           |
-| ------ | ----------------------- | --------------------------------- |
-| POST   | `/api/auth/register`    | Create account (then verify email) |
-| POST   | `/api/auth/login`       | Start a session                    |
-| POST   | `/api/auth/logout`      | End the session                    |
-| GET    | `/api/me`               | Who am I?                          |
-| GET    | `/api/designs`          | My saved designs                   |
-| PUT    | `/api/designs/{id}`     | Save a design (owner only)         |
-| DELETE | `/api/designs/{id}`     | Delete a design (owner only)       |
+## Run it locally
+
+Requirements: Java 21 and Docker (Docker Desktop on Windows/macOS).
+
+```bash
+cd backend
+cp .env.example .env            # then change both passwords in .env
+docker compose up -d            # PostgreSQL 18 on localhost:5433
+./mvnw spring-boot:run          # Windows PowerShell: .\mvnw spring-boot:run
+```
+
+`spring-boot:run` uses the **dev profile** automatically (set in `pom.xml`); the startup log says
+`The following 1 profile is active: "dev"`. The packaged jar used in production does not.
+
+Then start the frontend (`cd frontend && npm run dev`). Vite forwards `/api` to `localhost:8080`.
+
+In the **dev profile**, emails aren't sent. They're printed in the backend console, so you can click
+the sign-up and reset links from there. The dev profile also drops the `Secure` flag and the
+`__Host-` cookie prefix, because `http://localhost` isn't HTTPS. Production keeps both.
+
+## Tests
+
+```bash
+./mvnw verify      # needs Docker running: starts a throwaway PostgreSQL container
+```
+
+The integration tests connect as the least-privilege `netsim_app` role, exactly like production.
+
+| Test class                     | What it proves                                                                  |
+| ------------------------------ | ------------------------------------------------------------------------------- |
+| `SignupAndLoginTest`           | Email-first sign-up, Argon2id storage, no account enumeration, timing, rate limits, audit log |
+| `SessionAndCsrfTest`           | Cookie flags, fresh session ID on login, server-side logout, timeouts, CSRF     |
+| `PasswordResetAndAccountTest`  | Reset links (single use, expiry, newest only), logout everywhere, change password, export, delete |
+| `DesignAccessTest`             | User B can't read, change or delete user A's designs; size and count limits     |
+| `HardeningTest`                | Security headers, generic errors, closed actuator, DB role can't change the schema |
+| `PasswordPolicyTest`, `HibpBreachedPasswordCheckerTest` | Password rules and the k-anonymity breach check (unit tests) |
+
+## API
+
+All bodies are JSON. Errors are `application/problem+json` with a user-safe `detail` and a
+machine-readable `code`. Every `POST`/`PUT`/`DELETE` needs the `X-XSRF-TOKEN` header (see SECURITY.md).
+
+| Method | Path                           | Auth | Purpose                                                    |
+| ------ | ------------------------------ | ---- | ---------------------------------------------------------- |
+| GET    | `/api/auth/csrf`               |      | Sets the CSRF cookie                                        |
+| POST   | `/api/auth/signup`             |      | `{email}`: emails a link to finish sign-up (always 202)     |
+| POST   | `/api/auth/signup/complete`    |      | `{token, password}`: creates the account                    |
+| POST   | `/api/auth/login`              |      | `{email, password}`: starts a session                       |
+| POST   | `/api/auth/logout`             |      | Ends the session on the server                              |
+| POST   | `/api/auth/password/forgot`    |      | `{email}`: emails a reset link if the account exists (always 202) |
+| POST   | `/api/auth/password/reset`     |      | `{token, password}`: sets the password, logs out everywhere |
+| GET    | `/api/me`                      | ✔    | `{email, createdAt}`                                        |
+| POST   | `/api/me/password`             | ✔    | `{currentPassword, newPassword}`, logs out other devices    |
+| GET    | `/api/me/export`               | ✔    | Everything stored about you, as a JSON download             |
+| DELETE | `/api/me`                      | ✔    | `{password}`: deletes the account and all designs           |
+| GET    | `/api/designs`                 | ✔    | Your saved designs                                          |
+| GET    | `/api/designs/{slot}`          | ✔    | One design (`custom` or a challenge id)                     |
+| PUT    | `/api/designs/{slot}`          | ✔    | `{data: {...}}`: save, max 64 KB, max 50 per user           |
+| DELETE | `/api/designs/{slot}`          | ✔    | Delete one design                                           |
+| GET    | `/actuator/health`             |      | Health check for the host (no details)                     |
+
+## Configuration
+
+Everything secret comes from environment variables. Nothing sensitive is in git.
+
+| Variable                         | Meaning                                                                    |
+| -------------------------------- | -------------------------------------------------------------------------- |
+| `DB_URL`                         | JDBC URL, e.g. `jdbc:postgresql://host:5432/netsim`                         |
+| `DB_APP_USER` / `DB_APP_PASSWORD` | Role the app connects as: may only read and write rows                    |
+| `DB_MIGRATOR_USER` / `DB_MIGRATOR_PASSWORD` | Schema owner, used only by Flyway at startup                    |
+| `NETSIM_BASE_URL`                | Public URL of the frontend, used in email links                             |
+| `NETSIM_MAIL_MODE`               | `smtp` (default) or `log` (development only: prints links to the log)       |
+| `NETSIM_MAIL_FROM`, `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD` | Outgoing email (STARTTLS required) |
+| `NETSIM_BREACH_CHECK`            | `true` (default) checks new passwords against Have I Been Pwned            |
+
+In production the database needs the app role created once by an admin, for example
+`CREATE ROLE netsim_app LOGIN PASSWORD '...'`. The Flyway migrations then grant it row access to
+every table they create.
+
+## Before deploying (Step 4/6 checklist)
+
+- **Same-site API:** add a rewrite in `frontend/vercel.json`,
+  `{ "source": "/api/:path*", "destination": "https://<your-render-app>.onrender.com/api/:path*" }`,
+  so the browser only ever talks to one origin and the cookies stay first-party.
+- **Real client IPs:** behind Vercel and Render, `request.getRemoteAddr()` is a proxy, so every user
+  would share one rate-limit bucket. Configure Tomcat's `RemoteIpValve` to trust *only* those proxies
+  (`server.tomcat.remoteip.*`, `server.forward-headers-strategy=native`), and check with a test request
+  that a forged `X-Forwarded-For` from outside is ignored.
+- **Email:** set the SMTP variables (e.g. a transactional email provider) and `NETSIM_MAIL_MODE=smtp`.
+  The app refuses to start in smtp mode without `SMTP_HOST`.
+- **One instance**, or move the rate-limit buckets to Postgres/Redis (Bucket4j supports both).
+- Run an OWASP ZAP baseline scan against the staging URL.

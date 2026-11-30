@@ -5,13 +5,14 @@ import { initWalkControls, goStep } from './ui/walkthrough.js';
 import { setMode, setView } from './ui/modes.js';
 import { selectCity, renderCard } from './ui/cards/city.js';
 import { state, designs } from './ui/state.js';
-import { initWelcome } from './auth/welcome.js';
+import { initWelcome, startAuth } from './auth/welcome.js';
 
 initTooltips();
 initWalkControls();
 setMode('challenge'); // the globe renders behind the welcome screen
 
 initWelcome({ onEnter: () => setMode(state.mode) });
+startAuth(); // already logged in? an emailed link? otherwise the welcome screen
 
 // Small hook for automated browser tests (dev builds only).
 if (import.meta.env.DEV) {

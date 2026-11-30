@@ -1,4 +1,4 @@
-// NetSim engine: latency, capacity, uptime, constraints, hints and a greedy solver.
+// Edgemap engine: latency, capacity, uptime, constraints, hints and a greedy solver.
 // Pure functions over plain data, no DOM, so it runs in the browser and in Node tests.
 import { SITES, CITIES, SANCTIONED, GFW_RTT } from './world.js';
 
