@@ -1,0 +1,10 @@
+name: Feature or teaching idea
+description: Suggest a feature, scenario or classroom exercise
+labels: [enhancement]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would you like, and what would it help someone learn or do?
+    validations:
+      required: true

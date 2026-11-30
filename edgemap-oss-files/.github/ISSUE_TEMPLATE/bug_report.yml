@@ -1,0 +1,29 @@
+name: Bug report
+description: Something is broken or shows the wrong result
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: "**Security problems:** please don't open a public issue. Use *Security → Report a vulnerability* instead."
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What did you do, what did you expect, and what happened instead?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: "1. Free play → 2. Add region in Frankfurt → 3. Click Lagos → ..."
+  - type: dropdown
+    id: mode
+    attributes:
+      label: Signed in?
+      options: [Guest, Logged in, Not sure]
+  - type: input
+    id: browser
+    attributes:
+      label: Browser and device
+      placeholder: Chrome 131 on Windows 11

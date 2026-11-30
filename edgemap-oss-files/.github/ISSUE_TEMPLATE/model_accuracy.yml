@@ -1,0 +1,17 @@
+name: Model accuracy
+description: A number, formula or real-world fact in the simulation looks wrong
+labels: [model-accuracy]
+body:
+  - type: textarea
+    id: claim
+    attributes:
+      label: What does Edgemap say?
+    validations:
+      required: true
+  - type: textarea
+    id: correct
+    attributes:
+      label: What should it be, and what's your source?
+      description: A textbook section, RFC, paper or provider documentation helps a lot.
+    validations:
+      required: true
