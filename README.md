@@ -1,4 +1,5 @@
 # Edgemap
+<img width="1443" height="841" alt="image" src="https://github.com/user-attachments/assets/0d05aa37-b129-42bf-9a0d-bd66baa211b4" />
 
 **Design planet-scale infrastructure on a 3D globe and see every packet.**
 
