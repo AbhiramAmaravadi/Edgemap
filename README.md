@@ -133,3 +133,7 @@ edgemap/
 - [ ] Optional two-factor login (TOTP with recovery codes)
 - [ ] Share links and file import/export for designs
 - [ ] OWASP ZAP scan and dependency checks in CI
+
+## License
+
+[MIT](LICENSE) © 2026 Abhiram Amaravadi
