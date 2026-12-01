@@ -4,7 +4,7 @@
 # Tests are not run here: CI runs them (with Docker for a real PostgreSQL) before anything merges.
 
 # ---------- build ----------
-FROM eclipse-temurin:21-jdk-alpine AS build
+FROM eclipse-temurin:25-jdk-alpine AS build
 WORKDIR /src
 # Dependencies first, so Docker can reuse this layer when only the source code changes.
 COPY .mvn/ .mvn/
@@ -14,7 +14,7 @@ COPY src/ src/
 RUN ./mvnw -B -q -DskipTests package && cp target/netsim-api-*.jar /src/app.jar
 
 # ---------- run ----------
-FROM eclipse-temurin:21-jre-alpine
+FROM eclipse-temurin:25-jre-alpine
 # An unprivileged user with no shell and no home directory: if the app were ever compromised, the
 # attacker wouldn't be root inside the container.
 RUN addgroup -S app && adduser -S -G app -H -s /sbin/nologin app
