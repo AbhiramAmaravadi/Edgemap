@@ -12,9 +12,13 @@ All notable changes are listed here. Versions follow [Semantic Versioning](https
 - Email through Brevo's or Resend's HTTPS API (`NETSIM_MAIL_MODE=api`), the production default,
   because Render's free plan blocks outbound SMTP.
 - Configurable client-IP header for the origin guard, plus a temporary debug switch that logs the
-  candidate headers, because the header that reaches the API depends on the hosts in between.
+  candidate headers.
 - Deploy runbook (`docs/DEPLOY.md`).
 ### Fixed
+- Behind Vercel every visitor looked like the same address (`::1`), so rate limits were shared by
+  everyone. Production now reads Vercel's `Forwarded` header; tests against the live site showed
+  `X-Forwarded-For` and `X-Vercel-Forwarded-For` can be forged through Vercel.
+- "a Edgemap account" → "an Edgemap account" in emails.
 - Removed two dead assignments flagged by ESLint 10.
 
 ## [0.3.0] - 2026-11-29

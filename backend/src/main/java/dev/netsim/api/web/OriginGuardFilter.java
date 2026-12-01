@@ -33,11 +33,15 @@ import dev.netsim.api.config.NetsimProperties;
  * <li><b>Real client IP.</b> Only once the secret checks out do we trust the client-IP header
  * ({@code netsim.origin.client-ip-header}, default {@code X-Real-IP}) and make it the request's
  * remote address, which rate limiting and the audit log use (see {@link ClientIp}). For a list
- * header ({@code X-Forwarded-For}, {@code X-Vercel-Forwarded-For}) the leftmost entry is used,
- * because Vercel overwrites it with the visitor's address and proxies behind Vercel only append.
- * Any other header must hold exactly one address. Without step 1, anyone could send a fake header
- * to dodge rate limits.</li>
+ * header ({@code X-Forwarded-For}) the leftmost entry is used; for {@code Forwarded} its single
+ * {@code for=} value; any other header must hold exactly one address. Without step 1, anyone could
+ * send a fake header to dodge rate limits.</li>
  * </ol>
+ *
+ * <p><b>Production uses {@code Forwarded}.</b> Tested against the live Vercel → Render path (see
+ * docs/SECURITY.md): Vercel sends no {@code X-Real-IP}, and it passes a visitor's own
+ * {@code X-Forwarded-For} and {@code X-Vercel-Forwarded-For} through unchanged, so those can be
+ * forged. It replaces a visitor's {@code Forwarded} header with its own {@code for=<visitor>}.
  *
  * <p>Which header carries the visitor's address depends on the hosts in between. Setting
  * {@code netsim.origin.debug-headers=true} logs the candidate headers of each verified request, so
@@ -113,8 +117,7 @@ public class OriginGuardFilter extends OncePerRequestFilter {
             response.getWriter().write("{\"status\":403,\"code\":\"forbidden\",\"detail\":\"You don't have access to this.\"}");
             return;
         }
-        String value = request.getHeader(clientIpHeader);
-        String clientIp = validIp(isList(clientIpHeader) ? leftmost(value) : value);
+        String clientIp = clientIp(request);
         if (debugHeaders) logHeaders(request, clientIp);
         chain.doFilter(clientIp == null ? request : new WithClientIp(request, clientIp), response);
     }
@@ -127,6 +130,52 @@ public class OriginGuardFilter extends OncePerRequestFilter {
             ok |= MessageDigest.isEqual(secret, candidate); // checks every secret, no early exit
         }
         return ok;
+    }
+
+    /**
+     * The visitor's address from the configured header, or null to keep the proxy's address.
+     * Strict on purpose: anything unexpected (repeated headers, several entries, odd syntax) is
+     * ignored, so a visitor who manages to slip a value past Vercel can only make their own request
+     * fall back to the shared proxy address, never choose an address.
+     */
+    String clientIp(HttpServletRequest request) {
+        java.util.List<String> values = java.util.Collections.list(request.getHeaders(clientIpHeader));
+        if (values.size() != 1) return null;
+        String value = values.get(0);
+        if ("forwarded".equalsIgnoreCase(clientIpHeader)) return validIp(forwardedFor(value));
+        return validIp(isList(clientIpHeader) ? leftmost(value) : value);
+    }
+
+    /**
+     * The {@code for=} address of an RFC 7239 {@code Forwarded} header with exactly one element and
+     * exactly one {@code for} parameter, e.g. {@code for=203.0.113.7;host=x;proto=https} or
+     * {@code for="[2001:db8::1]:4711"}. Anything else gives null.
+     */
+    static String forwardedFor(String value) {
+        if (value == null || value.indexOf(',') >= 0) return null;
+        String found = null;
+        for (String pair : value.split(";")) {
+            int eq = pair.indexOf('=');
+            if (eq < 0) return null;
+            if (!pair.substring(0, eq).trim().equalsIgnoreCase("for")) continue;
+            if (found != null) return null; // two for= parameters
+            found = pair.substring(eq + 1).trim();
+        }
+        if (found == null) return null;
+        if (found.length() >= 2 && found.startsWith("\"") && found.endsWith("\"")) found = found.substring(1, found.length() - 1);
+        if (found.startsWith("[")) { // [IPv6] or [IPv6]:port
+            int close = found.indexOf(']');
+            if (close < 0) return null;
+            String rest = found.substring(close + 1);
+            if (!rest.isEmpty() && !rest.matches(":\\d{1,5}")) return null;
+            return found.substring(1, close);
+        }
+        int colon = found.indexOf(':');
+        if (colon >= 0 && colon == found.lastIndexOf(':')) { // IPv4:port
+            if (!found.substring(colon + 1).matches("\\d{1,5}")) return null;
+            return found.substring(0, colon);
+        }
+        return found;
     }
 
     /** {@code X-Forwarded-For} and similar hold a list; every other header must be one address. */
@@ -144,7 +193,10 @@ public class OriginGuardFilter extends OncePerRequestFilter {
     private void logHeaders(HttpServletRequest request, String chosen) {
         StringBuilder b = new StringBuilder("origin debug: remote=").append(clean(request.getRemoteAddr()))
                 .append(" chosen(").append(clientIpHeader).append(")=").append(chosen);
-        for (String h : DEBUG_HEADERS) b.append(' ').append(h).append('=').append(clean(request.getHeader(h)));
+        for (String h : DEBUG_HEADERS) {
+            java.util.List<String> all = java.util.Collections.list(request.getHeaders(h));
+            b.append(' ').append(h).append('=').append(all.isEmpty() ? "-" : clean(String.join(" | ", all)));
+        }
         log.info(b.toString());
     }
 

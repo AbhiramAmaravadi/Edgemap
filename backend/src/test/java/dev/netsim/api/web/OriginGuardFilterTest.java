@@ -127,6 +127,41 @@ class OriginGuardFilterTest {
         assertThat(OriginGuardFilter.isList("X-Real-IP")).isFalse();
     }
 
+    @Test
+    void productionReadsTheVisitorFromVercelsForwardedHeader() throws Exception {
+        OriginGuardFilter filter = guard(SECRET, true, "Forwarded");
+        MockHttpServletRequest r = request("GET", "/api/auth/csrf", SECRET, "7.7.7.7");
+        r.addHeader("X-Forwarded-For", "6.6.6.6, 3.142.134.40");
+        r.addHeader("Forwarded", "for=50.93.222.115;host=edgemap-api.onrender.com;proto=https");
+
+        assertThat(run(filter, r).chain.getRequest().getRemoteAddr()).isEqualTo("50.93.222.115");
+    }
+
+    @Test
+    void anythingOddInTheForwardedHeaderFallsBackToTheProxyAddress() throws Exception {
+        OriginGuardFilter filter = guard(SECRET, true, "Forwarded");
+        for (String[] headers : new String[][] {
+                {"for=9.9.9.9, for=10.1.1.1"},          // a list: someone else's entry slipped in
+                {"for=9.9.9.9;for=10.1.1.1"},           // two for= parameters
+                {"for=9.9.9.9", "for=11.1.1.1"},         // the header sent twice
+                {"host=x;proto=https"},                  // no for=
+                {"for=unknown"}, {"for=_hidden"}, {"garbage"}}) {
+            MockHttpServletRequest r = request("GET", "/api/auth/csrf", SECRET, null);
+            for (String h : headers) r.addHeader("Forwarded", h);
+            assertThat(run(filter, r).chain.getRequest().getRemoteAddr()).as(String.join(" | ", headers)).isEqualTo(PROXY_IP);
+        }
+    }
+
+    @Test
+    void forwardedAddressFormsAreUnderstood() {
+        assertThat(OriginGuardFilter.forwardedFor("for=203.0.113.7;proto=https")).isEqualTo("203.0.113.7");
+        assertThat(OriginGuardFilter.forwardedFor("For=203.0.113.7:8443")).isEqualTo("203.0.113.7");
+        assertThat(OriginGuardFilter.forwardedFor("for=\"[2001:db8::1]:4711\"")).isEqualTo("2001:db8::1");
+        assertThat(OriginGuardFilter.forwardedFor("for=2001:db8::1")).isEqualTo("2001:db8::1");
+        assertThat(OriginGuardFilter.forwardedFor("for=1.2.3.4:abc")).isNull();
+        assertThat(OriginGuardFilter.forwardedFor(null)).isNull();
+    }
+
     // ---------- helpers ----------
 
     private record Result(MockHttpServletResponse response, MockFilterChain chain) {}

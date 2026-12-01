@@ -86,7 +86,7 @@ Everything secret comes from environment variables. Nothing sensitive is in git.
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD` | `smtp` mode: outgoing mail server (STARTTLS required) |
 | `NETSIM_BREACH_CHECK`            | `true` (default) checks new passwords against Have I Been Pwned            |
 | `ORIGIN_SECRET`                  | Production: the secret Vercel adds to forwarded requests (`openssl rand -hex 32`) |
-| `NETSIM_ORIGIN_CLIENT_IP_HEADER` | Production: header with the visitor's IP, trusted only after the secret matches (default `X-Real-IP`; leftmost entry of a list) |
+| `NETSIM_ORIGIN_CLIENT_IP_HEADER` | Production: header with the visitor's IP, trusted only after the secret matches (`Forwarded` in production, `X-Real-IP` elsewhere). Normally leave unset |
 | `NETSIM_ORIGIN_DEBUG_HEADERS` | `true` logs the client-IP headers of verified requests, to check the setting above. Logs IPs, so turn it off afterwards |
 | `PORT`                           | Production: port to listen on (set by Render)                               |
 
@@ -103,7 +103,8 @@ Production-only settings live in `src/main/resources/application-prod.properties
 
 - **Origin guard:** requests must carry Vercel's `X-Origin-Secret` header (`ORIGIN_SECRET`, at
   least 32 characters). The app won't start without it. The client IP for rate limiting comes from
-  Vercel's `X-Real-IP`, trusted only after the secret matches. See `web/OriginGuardFilter.java`.
+  Vercel's `Forwarded` header, trusted only after the secret matches (the other IP headers can be
+  forged through Vercel; see docs/SECURITY.md). See `web/OriginGuardFilter.java`.
 - **Email:** sent through Brevo's or Resend's HTTPS API (`mail/HttpApiMailer.java`), because Render's
   free plan blocks outbound SMTP. The app refuses to start without `MAIL_API_KEY`, and refuses the
   `log` mode, which would put working sign-in links in the host's logs.

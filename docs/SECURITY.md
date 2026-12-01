@@ -169,10 +169,27 @@ so without a guard anyone could call it directly and send a fake client IP to do
   it with 403, comparing in constant time. Only `GET /actuator/health` stays open for the host.
   Tests: `requestsThatSkipVercelAreRejected`, `directRequestsWithoutTheSecretAreRejected`,
   `healthCheckStaysOpenForTheHostButOnlyForGet`.
-- Only after the secret checks out is Vercel's `X-Real-IP` trusted as the client address, and only
-  if it is a plain IPv4/IPv6 literal. Tomcat's own `X-Forwarded-*` handling is off.
+- Only after the secret checks out is a client-IP header trusted, and only if it holds a plain
+  IPv4/IPv6 literal. Tomcat's own `X-Forwarded-*` handling is off.
   Tests: `rateLimitsCountEachVisitorNotTheProxy`, `forgedClientIpWithoutTheSecretGetsNowhere`,
   `junkInTheIpHeaderIsIgnored`.
+- **Which header, and how we know.** Checked against the live Vercel → Render path with forged
+  headers sent through the site (Nov 2026):
+
+  | Header                   | Reaches the API? | A visitor's forged value…              |
+  | ------------------------ | ---------------- | -------------------------------------- |
+  | `X-Real-IP`              | no               | n/a                                    |
+  | `X-Forwarded-For`        | yes              | **passes through** (forgeable)         |
+  | `X-Vercel-Forwarded-For` | yes              | **passes through** (forgeable)         |
+  | `True-Client-IP`         | yes              | n/a, always Vercel's own server        |
+  | `Forwarded`              | yes              | replaced with `for=<visitor>` by Vercel |
+
+  So production reads `Forwarded` (`application-prod.properties`), and strictly: one header, one
+  element, one `for=`. Anything else is ignored, so a value that slips past Vercel can only put that
+  request in the shared proxy bucket, never pick an address. Re-check after host changes with
+  `NETSIM_ORIGIN_DEBUG_HEADERS=true`, which logs these headers.
+  Tests: `productionReadsTheVisitorFromVercelsForwardedHeader`,
+  `anythingOddInTheForwardedHeaderFallsBackToTheProxyAddress`, `forwardedAddressFormsAreUnderstood`.
 - The `prod` profile (set in the Dockerfile) refuses to start without the secret, refuses secrets
   shorter than 32 characters, and forces real email (log mode would put working links in the host's
   logs). Tests: `productionRefusesToStartWithoutASecret`, `shortSecretsAreRefused`,
