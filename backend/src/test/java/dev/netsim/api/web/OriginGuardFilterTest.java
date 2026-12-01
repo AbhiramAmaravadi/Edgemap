@@ -119,7 +119,7 @@ class OriginGuardFilterTest {
     private static OriginGuardFilter guard(String secret, boolean required) {
         return new OriginGuardFilter(new NetsimProperties(
                 "http://localhost:5173",
-                new NetsimProperties.Mail("log", "Edgemap <no-reply@localhost>"),
+                new NetsimProperties.Mail("log", "Edgemap <no-reply@localhost>", "brevo", ""),
                 new NetsimProperties.BreachCheck(false),
                 new NetsimProperties.Session(Duration.ofHours(12), "netsim_session", false),
                 new NetsimProperties.Designs(65536, 50),

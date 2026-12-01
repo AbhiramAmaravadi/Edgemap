@@ -80,8 +80,10 @@ Everything secret comes from environment variables. Nothing sensitive is in git.
 | `DB_APP_USER` / `DB_APP_PASSWORD` | Role the app connects as: may only read and write rows                    |
 | `DB_MIGRATOR_USER` / `DB_MIGRATOR_PASSWORD` | Schema owner, used only by Flyway at startup                    |
 | `NETSIM_BASE_URL`                | Public URL of the frontend, used in email links                             |
-| `NETSIM_MAIL_MODE`               | `smtp` (default) or `log` (development only: prints links to the log)       |
-| `NETSIM_MAIL_FROM`, `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD` | Outgoing email (STARTTLS required) |
+| `NETSIM_MAIL_MODE`               | `api` (HTTPS email API; production default), `smtp` (default elsewhere) or `log` (development only: prints links to the log) |
+| `NETSIM_MAIL_FROM`               | Sender, e.g. `Edgemap <no-reply@example.com>`                               |
+| `NETSIM_MAIL_PROVIDER`, `MAIL_API_KEY` | `api` mode: `brevo` or `resend`, and that provider's API key          |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD` | `smtp` mode: outgoing mail server (STARTTLS required) |
 | `NETSIM_BREACH_CHECK`            | `true` (default) checks new passwords against Have I Been Pwned            |
 | `ORIGIN_SECRET`                  | Production: the secret Vercel adds to forwarded requests (`openssl rand -hex 32`) |
 | `PORT`                           | Production: port to listen on (set by Render)                               |
@@ -100,7 +102,9 @@ Production-only settings live in `src/main/resources/application-prod.properties
 - **Origin guard:** requests must carry Vercel's `X-Origin-Secret` header (`ORIGIN_SECRET`, at
   least 32 characters). The app won't start without it. The client IP for rate limiting comes from
   Vercel's `X-Real-IP`, trusted only after the secret matches. See `web/OriginGuardFilter.java`.
-- **Email:** always `smtp` in production; the app refuses to start without `SMTP_HOST`.
+- **Email:** sent through Brevo's or Resend's HTTPS API (`mail/HttpApiMailer.java`), because Render's
+  free plan blocks outbound SMTP. The app refuses to start without `MAIL_API_KEY`, and refuses the
+  `log` mode, which would put working sign-in links in the host's logs.
 - **Database:** a pool of at most 5 connections and none kept open while idle, so Neon's free
   compute can sleep.
 - **One instance:** rate-limit buckets live in memory. Running more than one instance needs shared

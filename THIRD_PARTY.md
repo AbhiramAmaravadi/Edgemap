@@ -26,6 +26,8 @@
 | What                                                     | Used for                                     |
 | -------------------------------------------------------- | -------------------------------------------- |
 | [Have I Been Pwned: Pwned Passwords](https://haveibeenpwned.com/Passwords) | breached-password check at sign-up. Only the first 5 characters of the password's SHA-1 hash are sent (k-anonymity). |
+| [Brevo](https://www.brevo.com) or [Resend](https://resend.com) | sending account emails (sign-up and reset links) through their HTTPS API |
+| [Vercel](https://vercel.com), [Render](https://render.com), [Neon](https://neon.tech) | hosting the public deployment: frontend, API and PostgreSQL |
 
 ## Data and images
 

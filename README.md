@@ -133,7 +133,7 @@ edgemap/
 
 ## Roadmap
 
-- [ ] Deploy (Vercel frontend, Render API, Neon PostgreSQL, Resend email): code ready, see [docs/DEPLOY.md](docs/DEPLOY.md)
+- [ ] Deploy (Vercel frontend, Render API, Neon PostgreSQL, Brevo/Resend email): code ready, see [docs/DEPLOY.md](docs/DEPLOY.md)
 - [ ] Optional two-factor login (TOTP with recovery codes)
 - [ ] Share links and file import/export for designs
 - [ ] OWASP ZAP scan and dependency checks in CI

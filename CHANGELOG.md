@@ -9,6 +9,8 @@ All notable changes are listed here. Versions follow [Semantic Versioning](https
 - Origin guard: in production the API only answers requests forwarded by Vercel, and rate limits
   use the visitor's IP from Vercel instead of the proxy's.
 - "Waking up the server…" notice when the API takes more than 3 seconds to answer.
+- Email through Brevo's or Resend's HTTPS API (`NETSIM_MAIL_MODE=api`), the production default,
+  because Render's free plan blocks outbound SMTP.
 - Deploy runbook (`docs/DEPLOY.md`).
 ### Fixed
 - Removed two dead assignments flagged by ESLint 10.

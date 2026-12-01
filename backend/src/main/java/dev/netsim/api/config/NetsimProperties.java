@@ -16,7 +16,13 @@ public record NetsimProperties(
         Csrf csrf,
         Origin origin) {
 
-    public record Mail(String mode, String from) {}
+    /** {@code apiKey} is a secret, so it is left out of {@code toString()}. */
+    public record Mail(String mode, String from, String provider, String apiKey) {
+        @Override
+        public String toString() {
+            return "Mail[mode=" + mode + ", from=" + from + ", provider=" + provider + ", apiKey=" + (apiKey == null || apiKey.isBlank() ? "unset" : "***") + "]";
+        }
+    }
 
     public record BreachCheck(boolean enabled) {}
 

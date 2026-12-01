@@ -175,7 +175,12 @@ so without a guard anyone could call it directly and send a fake client IP to do
   `junkInTheIpHeaderIsIgnored`.
 - The `prod` profile (set in the Dockerfile) refuses to start without the secret, refuses secrets
   shorter than 32 characters, and forces real email (log mode would put working links in the host's
-  logs). Tests: `productionRefusesToStartWithoutASecret`, `shortSecretsAreRefused`.
+  logs). Tests: `productionRefusesToStartWithoutASecret`, `shortSecretsAreRefused`,
+  `productionRefusesLogModeAndApiModeNeedsAKey`.
+- Email goes out through the provider's HTTPS API. The API key is sent only in a header, never
+  logged, and hidden from the settings' `toString()`; text in emails is escaped so it can't break
+  out of the JSON request. Tests: `theApiKeyNeverShowsUpInToString`, `userTextCannotBreakOutOfTheJson`,
+  `brevoGetsItsFormatAndTheKeyInTheApiKeyHeader`.
 - Vercel's CDN caching is switched off for `/api`, so a logged-in response can never be served to
   someone else (the API also sends `Cache-Control: no-store`).
 - The container runs as an unprivileged user (checked in CI) and `.env` is excluded from the image.
