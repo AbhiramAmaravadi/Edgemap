@@ -86,6 +86,8 @@ Everything secret comes from environment variables. Nothing sensitive is in git.
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD` | `smtp` mode: outgoing mail server (STARTTLS required) |
 | `NETSIM_BREACH_CHECK`            | `true` (default) checks new passwords against Have I Been Pwned            |
 | `ORIGIN_SECRET`                  | Production: the secret Vercel adds to forwarded requests (`openssl rand -hex 32`) |
+| `NETSIM_ORIGIN_CLIENT_IP_HEADER` | Production: header with the visitor's IP, trusted only after the secret matches (default `X-Real-IP`; leftmost entry of a list) |
+| `NETSIM_ORIGIN_DEBUG_HEADERS` | `true` logs the client-IP headers of verified requests, to check the setting above. Logs IPs, so turn it off afterwards |
 | `PORT`                           | Production: port to listen on (set by Render)                               |
 
 In production the database needs the app role created once by an admin, for example

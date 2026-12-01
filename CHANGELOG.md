@@ -11,6 +11,8 @@ All notable changes are listed here. Versions follow [Semantic Versioning](https
 - "Waking up the server…" notice when the API takes more than 3 seconds to answer.
 - Email through Brevo's or Resend's HTTPS API (`NETSIM_MAIL_MODE=api`), the production default,
   because Render's free plan blocks outbound SMTP.
+- Configurable client-IP header for the origin guard, plus a temporary debug switch that logs the
+  candidate headers, because the header that reaches the API depends on the hosts in between.
 - Deploy runbook (`docs/DEPLOY.md`).
 ### Fixed
 - Removed two dead assignments flagged by ESLint 10.

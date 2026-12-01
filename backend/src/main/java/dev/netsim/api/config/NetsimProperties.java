@@ -35,5 +35,13 @@ public record NetsimProperties(
     public record Csrf(boolean cookieSecure, String cookieName) {}
 
     /** See {@link dev.netsim.api.web.OriginGuardFilter}. */
-    public record Origin(String secret, boolean required) {}
+    public record Origin(String secret, boolean required, String clientIpHeader, boolean debugHeaders) {
+
+        /** The secret stays out of {@code toString()}. */
+        @Override
+        public String toString() {
+            return "Origin[secret=" + (secret == null || secret.isBlank() ? "unset" : "***") + ", required=" + required
+                    + ", clientIpHeader=" + clientIpHeader + ", debugHeaders=" + debugHeaders + "]";
+        }
+    }
 }

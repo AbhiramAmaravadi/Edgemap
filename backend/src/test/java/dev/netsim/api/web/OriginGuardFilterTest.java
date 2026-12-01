@@ -97,6 +97,36 @@ class OriginGuardFilterTest {
         assertThat(r.chain.getRequest().getRemoteAddr()).as("X-Real-IP is not trusted without the guard").isEqualTo(PROXY_IP);
     }
 
+    @Test
+    void theClientIpHeaderIsConfigurableAndListsUseTheLeftmostEntry() throws Exception {
+        OriginGuardFilter filter = guard(SECRET, true, "X-Forwarded-For");
+        MockHttpServletRequest r = request("GET", "/api/auth/csrf", SECRET, "203.0.113.99"); // X-Real-IP now ignored
+        r.addHeader("X-Forwarded-For", "198.51.100.7, 76.76.21.21");
+
+        assertThat(run(filter, r).chain.getRequest().getRemoteAddr()).isEqualTo("198.51.100.7");
+    }
+
+    @Test
+    void aMissingConfiguredHeaderLeavesTheProxyAddress() throws Exception {
+        OriginGuardFilter filter = guard(SECRET, true, "X-Forwarded-For");
+        Result r = run(filter, request("GET", "/api/auth/csrf", SECRET, null));
+
+        assertThat(r.response.getStatus()).isEqualTo(200);
+        assertThat(r.chain.getRequest().getRemoteAddr()).isEqualTo(PROXY_IP);
+    }
+
+    @Test
+    void loggedHeaderValuesCannotForgeLogLines() {
+        assertThat(OriginGuardFilter.clean("1.2.3.4\nINFO fake entry")).isEqualTo("1.2.3.4?INFO fake entry");
+        assertThat(OriginGuardFilter.clean(null)).isEqualTo("-");
+        assertThat(OriginGuardFilter.clean("x".repeat(500))).hasSize(201);
+        assertThat(OriginGuardFilter.leftmost("a, b")).isEqualTo("a");
+        assertThat(OriginGuardFilter.leftmost("a")).isEqualTo("a");
+        assertThat(OriginGuardFilter.isList("X-Forwarded-For")).isTrue();
+        assertThat(OriginGuardFilter.isList("x-vercel-forwarded-for")).isTrue();
+        assertThat(OriginGuardFilter.isList("X-Real-IP")).isFalse();
+    }
+
     // ---------- helpers ----------
 
     private record Result(MockHttpServletResponse response, MockFilterChain chain) {}
@@ -112,11 +142,15 @@ class OriginGuardFilterTest {
         MockHttpServletRequest r = new MockHttpServletRequest(method, path);
         r.setRemoteAddr(PROXY_IP);
         if (secret != null) r.addHeader(OriginGuardFilter.SECRET_HEADER, secret);
-        if (realIp != null) r.addHeader(OriginGuardFilter.CLIENT_IP_HEADER, realIp);
+        if (realIp != null) r.addHeader(OriginGuardFilter.DEFAULT_CLIENT_IP_HEADER, realIp);
         return r;
     }
 
     private static OriginGuardFilter guard(String secret, boolean required) {
+        return guard(secret, required, null);
+    }
+
+    private static OriginGuardFilter guard(String secret, boolean required, String header) {
         return new OriginGuardFilter(new NetsimProperties(
                 "http://localhost:5173",
                 new NetsimProperties.Mail("log", "Edgemap <no-reply@localhost>", "brevo", ""),
@@ -125,6 +159,6 @@ class OriginGuardFilterTest {
                 new NetsimProperties.Designs(65536, 50),
                 new NetsimProperties.Request(131072),
                 new NetsimProperties.Csrf(false, "XSRF-TOKEN"),
-                new NetsimProperties.Origin(secret, required)));
+                new NetsimProperties.Origin(secret, required, header, false)));
     }
 }

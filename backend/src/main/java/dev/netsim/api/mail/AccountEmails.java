@@ -32,7 +32,7 @@ public class AccountEmails {
         send(to, "Finish creating your Edgemap account", """
                 Hi,
 
-                Someone (hopefully you) asked to create a Edgemap account with this email address.
+                Someone (hopefully you) asked to create an Edgemap account with this email address.
                 Open this link to choose your password. It works once and expires in 1 hour:
 
                 %s/#signup=%s
@@ -43,10 +43,10 @@ public class AccountEmails {
 
     @Async
     public void sendAlreadyRegistered(String to, String resetToken) {
-        send(to, "You already have a Edgemap account", """
+        send(to, "You already have an Edgemap account", """
                 Hi,
 
-                Someone tried to create a Edgemap account with this email address, but you already have one.
+                Someone tried to create an Edgemap account with this email address, but you already have one.
                 Just log in. If you've forgotten your password, this link lets you set a new one.
                 It works once and expires in 30 minutes:
 
