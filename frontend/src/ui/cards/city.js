@@ -163,7 +163,7 @@ export function latencyToAll(city, part) {
     const leg = N.legInfo(city, st, true);
     const est = (s.handshakeRTTs + 1) * leg.rtt + s.procMs * (s.speedMatters ? N.SIZES[n.size].speed : 1);
     const rs = S.lastEval.sim.regionStats.find((r) => r.node === n);
-    let why = '';
+    let why;
     if (part && n === part.region) why = '✓ serving';
     else if (n.down) why = 'down';
     else if (dns.policy === 'simple' && n !== primary) why = 'Simple DNS: not used';

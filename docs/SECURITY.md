@@ -161,6 +161,25 @@ Per-IP limits and the short window keep that small.
 - **GDPR:** download your data (`GET /api/me/export`) and delete your account (password required;
   removes designs and ends all sessions). Tests: `exportContainsMyAccountAndDesigns`, `deleteAccountRemovesEverything`.
 
+### Production: only reachable through Vercel (`OriginGuardFilter`)
+The browser talks to Vercel only; Vercel forwards `/api/*` to Render. Render's own address is public,
+so without a guard anyone could call it directly and send a fake client IP to dodge rate limits.
+- Vercel adds a secret `X-Origin-Secret` header to every forwarded request (a `set` transform in
+  `frontend/vercel.json`, which replaces any value a visitor sends). The API rejects requests without
+  it with 403, comparing in constant time. Only `GET /actuator/health` stays open for the host.
+  Tests: `requestsThatSkipVercelAreRejected`, `directRequestsWithoutTheSecretAreRejected`,
+  `healthCheckStaysOpenForTheHostButOnlyForGet`.
+- Only after the secret checks out is Vercel's `X-Real-IP` trusted as the client address, and only
+  if it is a plain IPv4/IPv6 literal. Tomcat's own `X-Forwarded-*` handling is off.
+  Tests: `rateLimitsCountEachVisitorNotTheProxy`, `forgedClientIpWithoutTheSecretGetsNowhere`,
+  `junkInTheIpHeaderIsIgnored`.
+- The `prod` profile (set in the Dockerfile) refuses to start without the secret, refuses secrets
+  shorter than 32 characters, and forces real email (log mode would put working links in the host's
+  logs). Tests: `productionRefusesToStartWithoutASecret`, `shortSecretsAreRefused`.
+- Vercel's CDN caching is switched off for `/api`, so a logged-in response can never be served to
+  someone else (the API also sends `Cache-Control: no-store`).
+- The container runs as an unprivileged user (checked in CI) and `.env` is excluded from the image.
+
 ### Frontend side
 - The session cookie is `HttpOnly`, so `src/auth/api.js` never sees it; it only copies the CSRF cookie
   into the header. All server text is shown with `textContent`. Passwords are cleared from the DOM
@@ -169,12 +188,18 @@ Per-IP limits and the short window keep that small.
 
 ## Roadmap
 
-- [ ] Deploy: Vercel `/api` rewrite to Render, trusted-proxy config for real client IPs (see `backend/README.md`).
+- [x] Origin guard and real client IPs behind Vercel (see above).
+- [ ] Deploy (runbook: `docs/DEPLOY.md`), then verify on the live site: direct Render requests get 403,
+      and two visitors on different networks show different IPs in `audit_events`.
 - [ ] OWASP ZAP baseline scan against staging; securityheaders.com and Mozilla Observatory on the live site.
 - [ ] OWASP Dependency-Check in CI (Dependabot and `npm audit` already run, see `.github/`).
 - [ ] Shared rate-limit storage (Postgres/Redis) before running more than one backend instance.
 - [ ] Optional TOTP two-factor login with recovery codes.
 - [ ] Delete old audit events after a retention period (e.g. 1 year).
 
-## Reporting a problem
-If you find a vulnerability, please email the maintainer rather than opening a public issue.
+## Reporting a vulnerability
+Please **don't open a public issue**. Use GitHub's private reporting instead: the repository's
+**Security** tab, then **Report a vulnerability**. You'll get a reply within 7 days. Please allow a
+reasonable time for a fix before disclosing the problem publicly.
+
+Only the latest version on `main` receives security fixes.

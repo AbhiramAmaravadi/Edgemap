@@ -125,16 +125,29 @@ edgemap/
 ## Docs
 
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): how the modules fit together
+- [docs/DEPLOY.md](docs/DEPLOY.md): how the public site is set up
 - [docs/SECURITY.md](docs/SECURITY.md): threat model, what's done (with tests) and the security roadmap
 - [backend/README.md](backend/README.md): API reference and configuration
+- [CHANGELOG.md](CHANGELOG.md): what changed in each version
+- [THIRD_PARTY.md](THIRD_PARTY.md): libraries, services, data sources and credits
 
 ## Roadmap
 
-- [ ] Deploy (Vercel frontend, Render API, hosted PostgreSQL) with real email delivery
+- [ ] Deploy (Vercel frontend, Render API, Neon PostgreSQL, Resend email): code ready, see [docs/DEPLOY.md](docs/DEPLOY.md)
 - [ ] Optional two-factor login (TOTP with recovery codes)
 - [ ] Share links and file import/export for designs
 - [ ] OWASP ZAP scan and dependency checks in CI
 
+## Contributing
+
+Contributions are welcome, especially corrections to the model (with a source), teaching
+exercises and accessibility improvements. See [CONTRIBUTING.md](CONTRIBUTING.md) and the
+[Code of Conduct](CODE_OF_CONDUCT.md). Please report security problems privately, as described in
+[docs/SECURITY.md](docs/SECURITY.md#reporting-a-vulnerability).
+
 ## License
 
 [MIT](LICENSE) © 2026 Abhiram Amaravadi
+
+Edgemap is an independent personal project, not affiliated with or endorsed by any cloud provider.
+Its numbers come from a simplified educational model, not measurements of real networks.

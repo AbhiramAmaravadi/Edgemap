@@ -26,7 +26,7 @@ export function renderServerCard() {
     ${site.prov ? `<div class="note" style="margin-top:2px">🏢 ${site.prov}${site.cn ? '<br>🇨🇳 Mainland China partition: ICP licence required; serves Chinese users without crossing the Great Firewall.' : ''}</div>` : ''}
     ${hasCity ? `<button class="linkbtn" id="toCity" style="margin-top:6px">📍 ${nearCity.c.name} city details (its users, latency, network)</button>` : ''}
     <div class="tabs">${STABS.map(([k, t]) => `<button data-t="${k}" class="${state.serverTab === k ? 'on' : ''}">${t}</button>`).join('')}</div>`;
-  let body = '';
+  let body;
   if (state.serverTab === 'overview') {
     if (isEdge) {
       const load = sim.edgeLoad.get(n) || 0, util = load / s.edgeCapacity;

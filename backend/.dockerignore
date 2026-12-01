@@ -1,0 +1,12 @@
+# Keep secrets and build output out of the Docker build context (and so out of the image).
+.env
+.env.*
+target/
+dev/
+*.md
+.git
+.gitignore
+.gitattributes
+docker-compose.yml
+Dockerfile
+.dockerignore

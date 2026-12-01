@@ -43,3 +43,13 @@ jobs:
       # Unit tests plus integration tests against a real PostgreSQL (Testcontainers uses the
       # runner's Docker). Every claim in docs/SECURITY.md has a test here.
       - run: chmod +x mvnw && ./mvnw -B verify
+
+  docker:
+    # Builds the production image exactly as Render will, so a broken Dockerfile fails here first.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build backend image
+        run: docker build --pull -t edgemap-api:ci backend
+      - name: Image runs as a non-root user
+        run: test "$(docker image inspect edgemap-api:ci --format '{{.Config.User}}')" = "app"

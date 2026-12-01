@@ -20,6 +20,37 @@ export class ApiError extends Error {
 
 const OFFLINE = 'Can’t reach the Edgemap server right now. Check your connection, or continue as a guest.';
 
+// The free hosting plan puts the server to sleep after 15 quiet minutes, and waking it takes up to a
+// minute. If any request is still waiting after SLOW_MS, listeners hear `true` (show a "waking up"
+// note), and `false` once nothing is waiting any more.
+const SLOW_MS = 3000;
+const slowListeners = new Set();
+let pending = 0;
+let slowTimer = null;
+let slow = false;
+
+export function onSlowChange(fn) {
+  slowListeners.add(fn);
+}
+
+function setSlow(value) {
+  if (slow === value) return;
+  slow = value;
+  slowListeners.forEach((fn) => fn(value));
+}
+
+async function tracked(promise) {
+  if (pending++ === 0) slowTimer = setTimeout(() => setSlow(true), SLOW_MS);
+  try {
+    return await promise;
+  } finally {
+    if (--pending === 0) {
+      clearTimeout(slowTimer);
+      setSlow(false);
+    }
+  }
+}
+
 function readCsrfCookie() {
   for (const part of document.cookie.split('; ')) {
     const i = part.indexOf('=');
@@ -30,7 +61,7 @@ function readCsrfCookie() {
 
 async function fetchCsrf() {
   try {
-    await fetch('/api/auth/csrf', { credentials: 'same-origin', headers: { Accept: 'application/json' } });
+    await tracked(fetch('/api/auth/csrf', { credentials: 'same-origin', headers: { Accept: 'application/json' } }));
   } catch {
     throw new ApiError(0, 'offline', OFFLINE);
   }
@@ -47,12 +78,12 @@ export async function api(method, path, body) {
 
     let res;
     try {
-      res = await fetch('/api' + path, {
+      res = await tracked(fetch('/api' + path, {
         method,
         headers,
         credentials: 'same-origin',
         body: body === undefined ? undefined : JSON.stringify(body),
-      });
+      }));
     } catch {
       throw new ApiError(0, 'offline', OFFLINE);
     }

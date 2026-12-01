@@ -83,21 +83,25 @@ Everything secret comes from environment variables. Nothing sensitive is in git.
 | `NETSIM_MAIL_MODE`               | `smtp` (default) or `log` (development only: prints links to the log)       |
 | `NETSIM_MAIL_FROM`, `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD` | Outgoing email (STARTTLS required) |
 | `NETSIM_BREACH_CHECK`            | `true` (default) checks new passwords against Have I Been Pwned            |
+| `ORIGIN_SECRET`                  | Production: the secret Vercel adds to forwarded requests (`openssl rand -hex 32`) |
+| `PORT`                           | Production: port to listen on (set by Render)                               |
 
 In production the database needs the app role created once by an admin, for example
 `CREATE ROLE netsim_app LOGIN PASSWORD '...'`. The Flyway migrations then grant it row access to
 every table they create.
 
-## Before deploying (Step 4/6 checklist)
+## Deploying
 
-- **Same-site API:** add a rewrite in `frontend/vercel.json`,
-  `{ "source": "/api/:path*", "destination": "https://<your-render-app>.onrender.com/api/:path*" }`,
-  so the browser only ever talks to one origin and the cookies stay first-party.
-- **Real client IPs:** behind Vercel and Render, `request.getRemoteAddr()` is a proxy, so every user
-  would share one rate-limit bucket. Configure Tomcat's `RemoteIpValve` to trust *only* those proxies
-  (`server.tomcat.remoteip.*`, `server.forward-headers-strategy=native`), and check with a test request
-  that a forged `X-Forwarded-For` from outside is ignored.
-- **Email:** set the SMTP variables (e.g. a transactional email provider) and `NETSIM_MAIL_MODE=smtp`.
-  The app refuses to start in smtp mode without `SMTP_HOST`.
-- **One instance**, or move the rate-limit buckets to Postgres/Redis (Bucket4j supports both).
-- Run an OWASP ZAP baseline scan against the staging URL.
+Production runs the `Dockerfile` in this folder (prod profile) on Render, behind a Vercel rewrite,
+with the database on Neon. The step-by-step runbook is [../docs/DEPLOY.md](../docs/DEPLOY.md).
+
+Production-only settings live in `src/main/resources/application-prod.properties`:
+
+- **Origin guard:** requests must carry Vercel's `X-Origin-Secret` header (`ORIGIN_SECRET`, at
+  least 32 characters). The app won't start without it. The client IP for rate limiting comes from
+  Vercel's `X-Real-IP`, trusted only after the secret matches. See `web/OriginGuardFilter.java`.
+- **Email:** always `smtp` in production; the app refuses to start without `SMTP_HOST`.
+- **Database:** a pool of at most 5 connections and none kept open while idle, so Neon's free
+  compute can sleep.
+- **One instance:** rate-limit buckets live in memory. Running more than one instance needs shared
+  storage first (Bucket4j supports Postgres and Redis).

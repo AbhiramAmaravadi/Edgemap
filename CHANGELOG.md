@@ -5,6 +5,11 @@ All notable changes are listed here. Versions follow [Semantic Versioning](https
 ## [Unreleased]
 ### Added
 - Contributing guide, code of conduct, third-party credits, issue and pull-request templates.
+- Production setup: Dockerfile (non-root, built in CI), `prod` profile, Vercel routing for `/api`.
+- Origin guard: in production the API only answers requests forwarded by Vercel, and rate limits
+  use the visitor's IP from Vercel instead of the proxy's.
+- "Waking up the server…" notice when the API takes more than 3 seconds to answer.
+- Deploy runbook (`docs/DEPLOY.md`).
 ### Fixed
 - Removed two dead assignments flagged by ESLint 10.
 

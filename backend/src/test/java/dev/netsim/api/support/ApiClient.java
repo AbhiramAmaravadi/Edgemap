@@ -32,6 +32,7 @@ public class ApiClient {
     private String ip = "203.0.113.10";
     private boolean sendCsrf = true;
     private String csrfHeaderOverride;
+    private final Map<String, String> extraHeaders = new LinkedHashMap<>();
 
     ApiClient(MockMvc mvc) {
         this.mvc = mvc;
@@ -56,6 +57,12 @@ public class ApiClient {
     /** Sends this value as X-XSRF-TOKEN instead of the cookie's value. */
     public ApiClient withCsrfHeader(String value) {
         this.csrfHeaderOverride = value;
+        return this;
+    }
+
+    /** Sends this header on every request, like a proxy in front of the API would. */
+    public ApiClient withHeader(String name, String value) {
+        extraHeaders.put(name, value);
         return this;
     }
 
@@ -90,6 +97,7 @@ public class ApiClient {
         }
         if (body != null) req.contentType(MediaType.APPLICATION_JSON).content(body);
         cookies.forEach((k, v) -> req.cookie(new Cookie(k, v)));
+        extraHeaders.forEach(req::header);
         String from = ip;
         req.with(r -> {
             r.setRemoteAddr(from);

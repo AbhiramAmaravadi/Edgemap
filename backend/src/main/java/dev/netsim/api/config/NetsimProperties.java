@@ -13,7 +13,8 @@ public record NetsimProperties(
         Session session,
         Designs designs,
         Request request,
-        Csrf csrf) {
+        Csrf csrf,
+        Origin origin) {
 
     public record Mail(String mode, String from) {}
 
@@ -26,4 +27,7 @@ public record NetsimProperties(
     public record Request(long maxBodyBytes) {}
 
     public record Csrf(boolean cookieSecure, String cookieName) {}
+
+    /** See {@link dev.netsim.api.web.OriginGuardFilter}. */
+    public record Origin(String secret, boolean required) {}
 }

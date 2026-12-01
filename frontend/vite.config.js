@@ -32,8 +32,8 @@ export default defineConfig({
   server: { proxy: API_PROXY },
   preview: { proxy: API_PROXY },
   build: {
-    // INLINE_ASSETS=1 embeds the globe textures in the bundle (needed for the Claude artifact host,
-    // which only allows data: images). Normal builds keep them as cacheable files.
+    // INLINE_ASSETS=1 embeds the globe textures in the bundle (needed for hosts
+    // that only allow data: images). Normal builds keep them as cacheable files.
     assetsInlineLimit: process.env.INLINE_ASSETS ? 4 * 1024 * 1024 : 4096,
     chunkSizeWarningLimit: 2500,
   },

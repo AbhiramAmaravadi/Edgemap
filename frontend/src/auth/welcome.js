@@ -3,6 +3,9 @@
 import { $, toast } from '../ui/dom.js';
 import * as S from './session.js';
 import { loadAccountDesigns, onSaveStatus, stopSync } from './sync.js';
+import { onSlowChange } from './api.js';
+
+const WAKING = 'Waking up the server… After a quiet spell this can take up to a minute on the free plan.';
 
 const VIEWS = {
   login: { tabs: true, email: true, pw: 'current-password', submit: 'Log in', forgot: true, guest: true },
@@ -47,6 +50,11 @@ export function initWelcome(opts) {
   $('pwChangeForm').addEventListener('submit', onChangePassword);
   $('deleteForm').addEventListener('submit', onDeleteAccount);
   onSaveStatus(showSaveStatus);
+  onSlowChange((isSlow) => {
+    const msg = $('authMsg');
+    if (isSlow) showMsg(WAKING, 'warn');
+    else if (!isSlow && msg.textContent === WAKING) showMsg('');
+  });
 
   // An emailed link pasted into a tab that already has Edgemap open only changes the #hash.
   window.addEventListener('hashchange', () => {
